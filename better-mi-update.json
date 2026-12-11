@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "channel": "better-mi-private",
+  "state": "not_published",
+  "repository": "Sumski24/better-mi-fitness-sync-updates",
+  "description": "Better Mi private release index. Only after an uploaded APK is verified, set state to ready and include versionCode, versionName, downloadUrl, sha256 and notes. No health or account data."
+}

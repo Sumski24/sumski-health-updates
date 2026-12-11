@@ -1,0 +1,99 @@
+name: Publish signed SUMSKI Health 0.6.46
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-health-0.6.46.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-health-0.6.46
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Reconstruct and verify the exact signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 'https://github.com/Sumski24/sumski-health-updates/releases/download/v0.6.45/SUMSKI_Health_Connect_0.6.45.apk' -o previous.apk
+          cat > reconstruct.py <<'PY'
+          import base64, copy, hashlib, mmap, struct, sys, zipfile, zlib
+          from pathlib import Path
+          OLD_SHA = '9aaba8effa9fc59429bcdc92eac0a111c64889a8c45112f5f563b0cef811e838'
+          NEW_SHA = 'ecade4de3c19858fac7762f4b0ea472cbb7d8f7203e7de608718cb242e521c1c'
+          old,out,delta=map(Path,sys.argv[1:4])
+          assert hashlib.file_digest(old.open('rb'),'sha256').hexdigest()==OLD_SHA
+          assert zlib.ZLIB_RUNTIME_VERSION=='1.3.1',zlib.ZLIB_RUNTIME_VERSION
+          payload=zlib.decompress(base64.b64decode(delta.read_text()));pos=0
+          replacements={}
+          with zipfile.ZipFile(old) as src:
+              for name in ['AndroidManifest.xml','assets/health-core.js','assets/app.js','assets/health-ui.js']:
+                  length,=struct.unpack_from('<I',payload,pos);pos+=4;end=pos+length;source=src.read(name);target=bytearray()
+                  while pos<end:
+                      op=payload[pos];pos+=1
+                      if op==0:
+                          start,n=struct.unpack_from('<II',payload,pos);pos+=8;target+=source[start:start+n]
+                      elif op==1:
+                          n,=struct.unpack_from('<I',payload,pos);pos+=4;target+=payload[pos:pos+n];pos+=n
+                      else:raise ValueError('bad delta')
+                  assert pos==end
+                  replacements[name]=bytes(target)
+              block=payload[pos:];assert len(block)==4096 and block.endswith(b'APK Sig Block 42')
+              temp=out.with_suffix('.tmp')
+              with zipfile.ZipFile(temp,'w') as dst,old.open('rb') as raw:
+                  for original in src.infolist():
+                      info=copy.copy(original);name=info.filename
+                      if name in replacements:
+                          dst.writestr(info,replacements[name],compresslevel=9);continue
+                      assert info.flag_bits==0
+                      raw.seek(original.header_offset);header=bytearray(raw.read(30));assert header[:4]==b'PK\x03\x04'
+                      nlen,elen=struct.unpack_from('<HH',header,26);name_extra=raw.read(nlen+elen)
+                      old_data=original.header_offset+30+nlen+elen;new_data=dst.fp.tell()+30+nlen+elen
+                      align=16384 if info.compress_type==0 and name.endswith('.so') else 4 if info.compress_type==0 else 1
+                      extra=(old_data-new_data)%align
+                      if 0<extra<4:extra+=align
+                      if extra:
+                          assert elen+extra<=65535;struct.pack_into('<H',header,28,elen+extra);name_extra+=struct.pack('<HH',0xd935,extra-4)+bytes(extra-4)
+                      info.header_offset=dst.fp.tell();dst.fp.write(header);dst.fp.write(name_extra)
+                      size=info.compress_size
+                      while size:
+                          piece=raw.read(min(1048576,size));assert piece;dst.fp.write(piece);size-=len(piece)
+                      dst.filelist.append(info);dst.NameToInfo[name]=info;dst.start_dir=dst.fp.tell()
+          with temp.open('rb') as fp,mmap.mmap(fp.fileno(),0,access=mmap.ACCESS_READ) as f:
+              eo=len(f)-22;assert f[eo:eo+4]==b'PK\x05\x06';cd,=struct.unpack_from('<I',f,eo+16);end=bytearray(f[eo:]);struct.pack_into('<I',end,16,cd+len(block))
+              with out.open('wb') as dst:
+                  for i in range(0,cd,1048576):dst.write(f[i:min(i+1048576,cd)])
+                  dst.write(block);dst.write(f[cd:eo]);dst.write(end)
+          assert hashlib.file_digest(out.open('rb'),'sha256').hexdigest()==NEW_SHA
+          with zipfile.ZipFile(out) as z:assert z.testzip() is None
+          print('Byte-for-byte identical signed APK verified',NEW_SHA)
+          temp.unlink()
+          PY
+          cat > delta.b64 <<'DATA'
+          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
+          DATA
+          docker run --rm -v "$PWD:/work" -w /work python:3.13-slim-trixie python reconstruct.py previous.apk SUMSKI_Health_Connect_0.6.46.apk delta.b64
+          echo 'ecade4de3c19858fac7762f4b0ea472cbb7d8f7203e7de608718cb242e521c1c  SUMSKI_Health_Connect_0.6.46.apk' | sha256sum --check
+      - name: Upload draft, verify downloaded asset, publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=SUMSKI_Health_Connect_0.6.46.apk
+          if gh release view v0.6.46 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace it."
+            exit 1
+          fi
+          echo 'ecade4de3c19858fac7762f4b0ea472cbb7d8f7203e7de608718cb242e521c1c  SUMSKI_Health_Connect_0.6.46.apk' | sha256sum --check
+          gh release create v0.6.46 "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SUMSKI Health 0.6.46" --notes "Die Fitnessübersicht unterscheidet Datenstand und Abrufzeit, zeigt aktive Zeit getrennt an und prüft die Herkunft der Bewegungswerte. Fehlende Quellwerte werden nicht erfunden. Die bisherige GitHub-Updatefunktion bleibt erhalten. Die Reparatur der bereits von Better Mi gespeicherten Werte ist noch nicht enthalten. APK-Prüfsumme und Signatur entsprechen dem lokal geprüften Build; Gerätetest steht aus."
+          mkdir -p downloaded
+          gh release download v0.6.46 --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir downloaded
+          cmp "$APK" "downloaded/$APK"
+          gh release edit v0.6.46 --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view v0.6.46 --repo "$GITHUB_REPOSITORY" --json url,isDraft,assets

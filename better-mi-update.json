@@ -1,7 +1,13 @@
 {
   "schema": 1,
   "channel": "better-mi-private",
-  "state": "not_published",
+  "state": "ready",
   "repository": "Sumski24/better-mi-fitness-sync-updates",
-  "description": "Better Mi private release index. Only after an uploaded APK is verified, set state to ready and include versionCode, versionName, downloadUrl, sha256 and notes. No health or account data."
+  "versionCode": 1000019,
+  "versionName": "1.0.6-sumski.11",
+  "downloadUrl": "https://github.com/Sumski24/better-mi-fitness-sync-updates/releases/download/v1.0.6-sumski.11/BetterMi_1.0.6-sumski.11_Blutdruck_Blutzucker.apk",
+  "sha256": "de0de65d1196fc51f31f233a9c1348a13bc4eb64e639222a501b0154744b473d",
+  "notes": "Blutdruck und Blutzucker aus Health Connect zurück an Mi Fitness. Neue Schaltfläche „Blutwerte → Mi Fitness“, getrennte Schalter und Leserechte. Originalmesszeit, korrekte Einheiten, Duplikatprüfung und Erfolg erst nach Xiaomi-Bestätigung plus erneutem Auslesen. Privater Testbuild: Geräteprüfung und Anzeige in Mi Fitness erfolgen nach dem Update.",
+  "prerelease": true,
+  "publishedAt": "2026-12-12T19:40:17Z"
 }

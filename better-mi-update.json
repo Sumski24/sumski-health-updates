@@ -3,11 +3,11 @@
   "channel": "better-mi-private",
   "state": "ready",
   "repository": "Sumski24/better-mi-fitness-sync-updates",
-  "versionCode": 1000021,
-  "versionName": "1.0.6-sumski.13",
-  "downloadUrl": "https://github.com/Sumski24/better-mi-fitness-sync-updates/releases/download/v1.0.6-sumski.13/BetterMi_1.0.6-sumski.13_Blutzucker.apk",
-  "sha256": "a53ce0a116464d700804ee6b22287d5b23955c6f3cc98a778b6b0b9e25d2b6ce",
-  "notes": "Blutzucker ist jetzt unter Einstellungen → Metriken verfügbar. Unter Blutwerte ↔ Mi Fitness kannst du MedM-Werte lokal prüfen und an Xiaomi senden. Der Rückblick beginnt um Mitternacht. Der Blutdruckfilter erkennt identische Rückkopien. Der optionale Blutdrucktest speichert nach Bestätigung eine zusätzliche Messung im medizinischen Bereich. Die Anzeige in Mi Fitness China ist noch offen.",
+  "versionCode": 1000023,
+  "versionName": "1.0.6-sumski.15",
+  "downloadUrl": "https://github.com/Sumski24/better-mi-fitness-sync-updates/releases/download/v1.0.6-sumski.15/BetterMi_1.0.6-sumski.15_Training_Sitzung.apk",
+  "sha256": "eb419bfde08d1a80078a35feb001aed608762b202ad8a5083345baef18b80c94",
+  "notes": "Die App unterscheidet vorübergehende Fehler bei der Sitzungserneuerung von einer nötigen Neuanmeldung. Für SUMSKI Health ab 0.6.60 kann Better Mi zusätzliche Trainingswerte übertragen. Nach dem Update zuerst Mi Fitness und dann Better Mi synchronisieren. Private Testversion für den Praxistest.",
   "prerelease": true,
-  "publishedAt": "2026-12-13T05:15:35Z"
+  "publishedAt": "2026-12-20T16:11:15Z"
 }

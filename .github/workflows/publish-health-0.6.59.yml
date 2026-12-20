@@ -1,0 +1,95 @@
+name: Publish signed SUMSKI Health 0.6.59
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-health-0.6.59.yml']
+permissions:
+  contents: read
+concurrency:
+  group: publish-health-0.6.59
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Sumski24/sumski-health-updates'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Recreate the signed app and verify its SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" = v0.6.58
+          gh release download v0.6.58 --repo "$GITHUB_REPOSITORY" --pattern 'SUMSKI_Health_Connect_0.6.58.apk' --output previous.apk
+          test ! -f health-0.6.59.delta
+          gh api -H "Accept: application/vnd.github.raw+json" "/repos/$GITHUB_REPOSITORY/contents/.github/release-data/health-0.6.59.delta?ref=$GITHUB_SHA" >> health-0.6.59.delta
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,io,zipfile,zlib
+          old=Path('previous.apk')
+          new=Path('SUMSKI_Health_Connect_0.6.59.apk')
+          def checksum(path):
+              with path.open('rb') as f:
+                  return hashlib.file_digest(f,'sha256').hexdigest()
+          assert checksum(old)=='7e1aedf3843513e81b04cca80e60d057ec6e94807bf3d535ce493774f675b892'
+          patch=Path('health-0.6.59.delta')
+          assert checksum(patch)=='ad2e67efbb2715b0458131324c65d51cc9c41b89c795a71f738e221701a00a4f'
+          changes=io.BytesIO(zlib.decompress(patch.read_bytes()))
+          def integer():
+              data=changes.read(4)
+              assert len(data)==4
+              return int.from_bytes(data,'little')
+          with old.open('rb') as source, new.open('xb') as dest:
+              while op:=changes.read(1):
+                  size=integer()
+                  assert size+dest.tell()<=278985605
+                  if op==b'I':
+                      dest.write(changes.read(size))
+                  elif op==b'C':
+                      source.seek(integer())
+                      while size:
+                          block=source.read(min(size,1048576))
+                          assert block
+                          dest.write(block)
+                          size-=len(block)
+                  else:
+                      raise ValueError('Unknown delta operation')
+          assert checksum(new)=='8662417624f5629513da92a1e97f284acf53664e2457ddf92d441cee9425285e'
+          with zipfile.ZipFile(new) as apk:
+              assert apk.testzip() is None
+          print('Verified signed APK',checksum(new))
+          PY
+      - name: Compare draft download before publishing the update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=SUMSKI_Health_Connect_0.6.59.apk
+          repo="$GITHUB_REPOSITORY"
+          test "$(gh release view --repo "$repo" --json tagName --jq .tagName)" = v0.6.58
+          if gh release view v0.6.59 --repo "$repo" >/dev/null 2>&1; then
+            echo "Version already exists. No replacement."
+            exit 1
+          fi
+          cat > notes.txt <<'NOTES'
+          Unter **Ernährung → Essen diktieren** oder über das Plus einer Mahlzeit die Android-Spracherkennung starten.
+
+          - „Zum Frühstück ein Becher Skyr und 50 Gramm Haferflocken“ als Beispiel für mehrere Lebensmittel.
+          - Passende Favoriten stehen zuerst. Produkt, Menge, Einheit, Mahlzeit und Datum vor dem Speichern prüfen. Fehlende Stückgrößen lassen sich ergänzen.
+          - Deutsch (AT) ist voreingestellt. Deutsch (DE) ist wählbar. Bei fehlendem Sprachdienst kann der Text mit der Tastatur eingegeben werden.
+          - Der Android-Sprachdienst kann online arbeiten. SUMSKI speichert keine Tonaufnahme und sucht die Vorschläge lokal. Erst „Ins Tagebuch“ übernimmt die geprüften Einträge.
+
+          Signatur und Update von 0.6.58 technisch geprüft. Die Oberfläche wurde mit simulierten Sprachergebnissen getestet. Der Praxistest am Android-Gerät steht aus. Die Sicherung vor dem Update bleibt freiwillig.
+
+          SHA-256 `8662417624f5629513da92a1e97f284acf53664e2457ddf92d441cee9425285e`
+          NOTES
+          gh release create v0.6.59 "$apk" --repo "$repo" --draft --target "$GITHUB_SHA" --title "SUMSKI Health Connect 0.6.59 – Essen diktieren" --notes-file notes.txt
+          gh release download v0.6.59 --repo "$repo" --pattern "$apk" --dir downloaded
+          cmp "$apk" "downloaded/$apk"
+          test "$(gh release view --repo "$repo" --json tagName --jq .tagName)" = v0.6.58
+          gh release edit v0.6.59 --repo "$repo" --draft=false --latest
+          gh release view v0.6.59 --repo "$repo" --json url,isDraft,assets

@@ -23,9 +23,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" = v0.6.58
-          gh release download v0.6.58 --repo "$GITHUB_REPOSITORY" --pattern 'SUMSKI_Health_Connect_0.6.58.apk' --output previous.apk
+          curl --fail --location --retry 4 'https://github.com/Sumski24/sumski-health-updates/releases/download/v0.6.58/SUMSKI_Health_Connect_0.6.58.apk' -o previous.apk
           test ! -f health-0.6.59.delta
-          gh api -H "Accept: application/vnd.github.raw+json" "/repos/$GITHUB_REPOSITORY/contents/.github/release-data/health-0.6.59.delta?ref=$GITHUB_SHA" >> health-0.6.59.delta
+          curl --fail --location --retry 4 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/release-data/health-0.6.59.delta" -o health-0.6.59.delta
           python3 - <<'PY'
           from pathlib import Path
           import hashlib,io,zipfile,zlib

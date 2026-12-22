@@ -3,11 +3,11 @@
   "channel": "better-mi-private",
   "state": "ready",
   "repository": "Sumski24/better-mi-fitness-sync-updates",
-  "versionCode": 1000024,
-  "versionName": "1.0.6-sumski.16",
-  "downloadUrl": "https://github.com/Sumski24/better-mi-fitness-sync-updates/releases/download/v1.0.6-sumski.16/BetterMi_1.0.6-sumski.16_Updatepruefung.apk",
-  "sha256": "a3045d0c50c40a31312e1c71bf5a5060c7b7c284721fd0315d51ec957ba3b5da",
-  "notes": "Die Updateprüfung gleicht zwei GitHub-Abrufe ab. Bei einem älteren Stand zeigt Better Mi die gemeldete Version an. Über die Schaltfläche „GitHub“ lassen sich die privaten Versionen aufrufen. Enthält die Änderungen zu Anmeldung und Training aus .15.",
+  "versionCode": 1000025,
+  "versionName": "1.0.6-sumski.17",
+  "downloadUrl": "https://github.com/Sumski24/better-mi-fitness-sync-updates/releases/download/v1.0.6-sumski.17/BetterMi_1.0.6-sumski.17.apk",
+  "sha256": "f49a1030db57748183d072eed816ae5540e4a296495f392c89f206c9d8c050cb",
+  "notes": "Überträgt Distanz, Schritte und verfügbare Trainingskurven an SUMSKI Health 0.6.61. Direkt über die bestehende Version installieren. Der private Download erfordert eine GitHub-Anmeldung.",
   "prerelease": true,
-  "publishedAt": "2026-12-20T16:27:20Z"
+  "publishedAt": "2026-12-22T18:20:35Z"
 }

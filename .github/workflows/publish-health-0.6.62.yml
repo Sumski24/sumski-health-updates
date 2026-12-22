@@ -1,0 +1,94 @@
+name: Publish signed SUMSKI Health 0.6.62
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-health-0.6.62.yml']
+permissions:
+  contents: read
+concurrency:
+  group: publish-health-0.6.62
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Sumski24/sumski-health-updates'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Recreate the signed app and verify its SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" = v0.6.61
+          curl --fail --location --retry 4 'https://github.com/Sumski24/sumski-health-updates/releases/download/v0.6.61/SUMSKI_Health_Connect_0.6.61.apk' -o previous.apk
+          test ! -f health-0.6.62.delta
+          curl --fail --location --retry 4 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/release-data/health-0.6.62.delta" -o health-0.6.62.delta
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,io,zipfile,zlib
+          old=Path('previous.apk')
+          new=Path('SUMSKI_Health_Connect_0.6.62.apk')
+          def checksum(path):
+              with path.open('rb') as f:
+                  return hashlib.file_digest(f,'sha256').hexdigest()
+          assert checksum(old)=='6ef59843e71f0174f7f17fcb3f87cb79583629724f5e2a8797c0b4fe557d187e'
+          patch=Path('health-0.6.62.delta')
+          assert checksum(patch)=='9f520ebb980d705823ad82f43a5c737549daf22dd824a7d8c4e87d28967b97ba'
+          changes=io.BytesIO(zlib.decompress(patch.read_bytes()))
+          def integer():
+              data=changes.read(4)
+              assert len(data)==4
+              return int.from_bytes(data,'little')
+          with old.open('rb') as source, new.open('xb') as dest:
+              while op:=changes.read(1):
+                  size=integer()
+                  assert size+dest.tell()<=278997887
+                  if op==b'I':
+                      dest.write(changes.read(size))
+                  elif op==b'C':
+                      source.seek(integer())
+                      while size:
+                          block=source.read(min(size,1048576))
+                          assert block
+                          dest.write(block)
+                          size-=len(block)
+                  else:
+                      raise ValueError('Unknown delta operation')
+          assert checksum(new)=='33f29c4fe7a786415167f019331edf640e13acbc4d23d466c7a452540cbe24ab'
+          with zipfile.ZipFile(new) as apk:
+              assert apk.testzip() is None
+          print('Verified signed APK',checksum(new))
+          PY
+      - name: Compare draft download before publishing the update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=SUMSKI_Health_Connect_0.6.62.apk
+          repo="$GITHUB_REPOSITORY"
+          test "$(gh release view --repo "$repo" --json tagName --jq .tagName)" = v0.6.61
+          if gh release view v0.6.62 --repo "$repo" >/dev/null 2>&1; then
+            echo "Version already exists. No replacement."
+            exit 1
+          fi
+          cat > notes.txt <<'NOTES'
+          Unter **Training → Gespeicherte Trainings** eine importierte Einheit öffnen.
+
+          - Mehrfarbiger Pulsverlauf mit Zeitregler und Durchschnittslinie für Gewichtheben, Laufband und weitere importierte Trainings. Die Farben zeigen die relative Pulshöhe. Die Zonenzeiten kommen aus den Trainingsdaten.
+          - Pulserholung, Tempo in min/km, Schrittfrequenz und Schrittlänge erscheinen bei vorhandenen Messreihen.
+          - Eigene Übungen zeigen Gewicht und Wiederholungen je Satz als Balken.
+
+          Signatur und Paket geprüft. Kurven und Messwertauswahl mit simulierten Daten getestet. Der Gerätetest steht aus.
+
+          SHA-256 `33f29c4fe7a786415167f019331edf640e13acbc4d23d466c7a452540cbe24ab`
+          NOTES
+          gh release create v0.6.62 "$apk" --repo "$repo" --draft --target "$GITHUB_SHA" --title "SUMSKI Health Connect 0.6.62 – Trainingskurven und Gewichtheben" --notes-file notes.txt
+          gh release download v0.6.62 --repo "$repo" --pattern "$apk" --dir downloaded
+          cmp "$apk" "downloaded/$apk"
+          test "$(gh release view --repo "$repo" --json tagName --jq .tagName)" = v0.6.61
+          gh release edit v0.6.62 --repo "$repo" --draft=false --latest
+          gh release view v0.6.62 --repo "$repo" --json url,isDraft,assets
